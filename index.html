@@ -182,6 +182,7 @@
       <button class="nav-btn" onclick="showTeacherTab('pin',this)">🔑 รหัส</button>
       <button class="nav-btn" onclick="showTeacherTab('students',this)">👥 นักศึกษา</button>
       <button class="nav-btn" onclick="showTeacherTab('roster',this)">📋 รายชื่อ</button>
+      <button class="nav-btn" onclick="showTeacherTab('leaves',this)">📋 ใบลา</button>
       <button class="nav-btn" onclick="showTeacherTab('announce',this)">📢 ประกาศ</button>
       <button class="nav-btn" onclick="showTeacherTab('assign',this)">📝 งาน</button>
       <button class="nav-btn" onclick="showTeacherTab('inbox',this)">💬 ข้อความ</button>
@@ -244,6 +245,18 @@
         </div>
       </div>
       <div id="roster-list"></div>
+    </div>
+
+    <!-- ใบลา (สำหรับอาจารย์) -->
+    <div id="ttab-leaves" class="stab hide">
+      <h2>📋 ใบลาจากนักศึกษา</h2>
+      <div style="display:flex;gap:6px;margin:10px 0;flex-wrap:wrap;">
+        <button class="btn primary" onclick="loadTeacherLeaves('pending')" id="lf-pending">รอพิจารณา</button>
+        <button class="btn" onclick="loadTeacherLeaves('approved')" id="lf-approved">อนุมัติแล้ว</button>
+        <button class="btn" onclick="loadTeacherLeaves('rejected')" id="lf-rejected">ไม่อนุมัติ</button>
+        <button class="btn" onclick="loadTeacherLeaves('all')" id="lf-all">ทั้งหมด</button>
+      </div>
+      <div id="teacher-leaves-list"></div>
     </div>
 
     <div id="ttab-announce" class="stab hide">

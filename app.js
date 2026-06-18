@@ -198,6 +198,65 @@ function showTeacherTab(tab, btn) {
   if (tab === 'assign') loadTeacherAssign();
   if (tab === 'inbox') loadInbox();
   if (tab === 'students') loadAllStudents();
+  if (tab === 'leaves') loadTeacherLeaves('pending');
+}
+
+// ===== TEACHER: ใบลา =====
+let leaveFilter = 'pending';
+async function loadTeacherLeaves(filter) {
+  leaveFilter = filter;
+  // อัปเดตปุ่ม active
+  ['pending','approved','rejected','all'].forEach(f=>{
+    const btn = document.getElementById('lf-'+f);
+    if (btn) {
+      btn.classList.toggle('primary', f === filter);
+    }
+  });
+  const el = document.getElementById('teacher-leaves-list');
+  el.innerHTML = '<div class="loading">...</div>';
+  let q = sb.from('leave_requests').select('*, profiles(full_name, student_id)').order('created_at', {ascending:false});
+  if (filter !== 'all') q = q.eq('status', filter);
+  const { data } = await q;
+  if (!data || data.length === 0) {
+    el.innerHTML = '<div class="empty">ยังไม่มีใบลา</div>';
+    return;
+  }
+  const statusMap = { pending:'รอพิจารณา', approved:'อนุมัติ', rejected:'ไม่อนุมัติ' };
+  const badgeMap = { pending:'b-pending', approved:'b-present', rejected:'b-absent' };
+  el.innerHTML = data.map(r => `
+    <div class="card" style="margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:200px;">
+          <div style="font-weight:600;color:var(--gold-deep);font-size:15px;">👤 ${r.profiles?.full_name || '-'}</div>
+          <div style="font-size:11px;color:var(--muted);">รหัส: ${r.profiles?.student_id || '-'}</div>
+          <div style="margin-top:8px;font-size:13px;">
+            <strong>📅 วันที่ลา:</strong> ${new Date(r.leave_date).toLocaleDateString('th-TH', {year:'numeric',month:'long',day:'numeric'})}
+          </div>
+          <div style="margin-top:4px;font-size:13px;">
+            <strong>📝 เหตุผล:</strong> ${r.reason || '-'}
+          </div>
+          <div style="margin-top:4px;font-size:11px;color:var(--muted);">
+            ส่งเมื่อ: ${new Date(r.created_at).toLocaleString('th-TH')}
+          </div>
+        </div>
+        <span class="badge ${badgeMap[r.status]}">${statusMap[r.status]}</span>
+      </div>
+      ${r.status === 'pending' ? `
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <button class="btn primary" style="flex:1;" onclick="approveLeave('${r.id}')">✅ อนุมัติ</button>
+        <button class="btn danger" style="flex:1;" onclick="rejectLeave('${r.id}')">❌ ไม่อนุมัติ</button>
+      </div>` : ''}
+    </div>`).join('');
+}
+
+async function approveLeave(id) {
+  await sb.from('leave_requests').update({ status: 'approved' }).eq('id', id);
+  loadTeacherLeaves(leaveFilter);
+}
+
+async function rejectLeave(id) {
+  await sb.from('leave_requests').update({ status: 'rejected' }).eq('id', id);
+  loadTeacherLeaves(leaveFilter);
 }
 
 // ===== EXCEL UPLOAD =====

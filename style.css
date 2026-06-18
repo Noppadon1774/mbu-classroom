@@ -247,3 +247,37 @@ body {
   .uni-name { display: none; }
   .nav-btn { font-size: 10px; }
 }
+
+/* === STUDENT LIST LOGIN === */
+.student-list {
+  max-height: 260px; overflow-y: auto;
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  margin-top: 4px;
+}
+.student-item {
+  padding: 10px 14px; cursor: pointer; font-size: 14px;
+  border-bottom: 1px solid var(--border); transition: background .15s;
+  display: flex; align-items: center; gap: 10px;
+}
+.student-item:last-child { border-bottom: none; }
+.student-item:hover { background: var(--gold-light); }
+.student-item:active { background: #F5D49A; }
+.student-item .std-num { font-size: 11px; color: var(--muted); }
+.selected-name {
+  background: var(--gold-light); border: 2px solid var(--gold);
+  border-radius: var(--radius-sm); padding: 10px 14px;
+  font-weight: 600; color: var(--gold-deep); font-size: 15px;
+  display: flex; align-items: center; gap: 8px;
+}
+
+/* === UPLOAD AREA === */
+.upload-area {
+  border: 2px dashed var(--gold); border-radius: var(--radius);
+  padding: 2rem; text-align: center; cursor: pointer;
+  background: var(--gold-light); transition: all .2s;
+}
+.upload-area:hover { background: #F5D49A; border-color: var(--gold-dark); }
+.preview-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.preview-table th { background: var(--gold-light); color: var(--gold-deep); padding: 8px 10px; text-align: left; }
+.preview-table td { padding: 7px 10px; border-bottom: 1px solid var(--border); }
+.preview-table tr:last-child td { border-bottom: none; }

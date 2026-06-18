@@ -30,8 +30,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // ===== AUTH =====
 async function initAuth() {
+  // เช็ค teacher session ก่อน
   const { data: { session } } = await sb.auth.getSession();
-  if (session) await loadProfile(session.user);
+  if (session) { await loadProfile(session.user); return; }
+  // เช็ค student session จาก localStorage
+  const saved = localStorage.getItem('mbu_student');
+  if (saved) {
+    try {
+      const prof = JSON.parse(saved);
+      currentProfile = prof;
+      currentUser = { id: prof.id };
+      document.getElementById('user-name-display').textContent = prof.full_name;
+      document.getElementById('user-info').classList.remove('hide');
+      showPage('student');
+      loadStudentHome();
+    } catch(e) { localStorage.removeItem('mbu_student'); }
+  }
 }
 
 async function loadProfile(user) {
@@ -123,6 +137,8 @@ async function studentLogin() {
   if (!prof) { err.textContent = '❌ ไม่พบข้อมูล'; err.classList.remove('hide'); return; }
   currentProfile = prof;
   currentUser = { id: prof.id };
+  // บันทึก session ไว้ใน localStorage
+  localStorage.setItem('mbu_student', JSON.stringify(prof));
   document.getElementById('user-name-display').textContent = prof.full_name;
   document.getElementById('user-info').classList.remove('hide');
   showPage('student');
@@ -143,6 +159,7 @@ async function teacherLogin() {
 
 async function signOut() {
   await sb.auth.signOut();
+  localStorage.removeItem('mbu_student');
   currentUser = null; currentProfile = null; selectedStudent = null;
   document.getElementById('user-info').classList.add('hide');
   document.getElementById('login-pin').value = '';
@@ -313,27 +330,80 @@ async function loadMyAttendStats() {
   const present = data?.filter(r=>r.status==='present').length||0;
   const leave = data?.filter(r=>r.status==='leave').length||0;
   const absent = data?.filter(r=>r.status==='absent').length||0;
+  const total = present + leave + absent;
+  const pct = total > 0 ? Math.round((present/total)*100) : 0;
+  // วาด SVG วงกลม
+  const r = 54; const circ = 2*Math.PI*r;
+  const presentDash = total>0 ? (present/total)*circ : 0;
+  const leaveDash  = total>0 ? (leave/total)*circ : 0;
+  const absentDash = total>0 ? (absent/total)*circ : 0;
+  const p2 = presentDash;
+  const p3 = presentDash + leaveDash;
   el.innerHTML = `
-    <div class="metric"><div class="n n-green">${present}</div><div class="l">มาเรียน</div></div>
-    <div class="metric"><div class="n n-gold">${leave}</div><div class="l">ลา</div></div>
-    <div class="metric"><div class="n n-red">${absent}</div><div class="l">ขาด</div></div>`;
+  <div style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+    <div style="position:relative;width:140px;height:140px;">
+      <svg width="140" height="140" viewBox="0 0 140 140">
+        <circle cx="70" cy="70" r="${r}" fill="none" stroke="#f0e6d3" stroke-width="16"/>
+        ${total===0 ? `<circle cx="70" cy="70" r="${r}" fill="none" stroke="#e8d9c0" stroke-width="16"/>` : `
+        <circle cx="70" cy="70" r="${r}" fill="none" stroke="#1D9E75" stroke-width="16"
+          stroke-dasharray="${presentDash} ${circ}" stroke-dashoffset="0"
+          transform="rotate(-90 70 70)"/>
+        <circle cx="70" cy="70" r="${r}" fill="none" stroke="#EF9F27" stroke-width="16"
+          stroke-dasharray="${leaveDash} ${circ}" stroke-dashoffset="${-p2}"
+          transform="rotate(-90 70 70)"/>
+        <circle cx="70" cy="70" r="${r}" fill="none" stroke="#A32D2D" stroke-width="16"
+          stroke-dasharray="${absentDash} ${circ}" stroke-dashoffset="${-p3}"
+          transform="rotate(-90 70 70)"/>`}
+      </svg>
+      <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;">
+        <div style="font-size:22px;font-weight:700;color:#412402;">${pct}%</div>
+        <div style="font-size:10px;color:#7A5C3A;">เข้าเรียน</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;justify-content:center;">
+      <div style="display:flex;align-items:center;gap:6px;font-size:13px;">
+        <div style="width:12px;height:12px;border-radius:50%;background:#1D9E75;"></div>
+        <span>มาเรียน <strong>${present}</strong></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;font-size:13px;">
+        <div style="width:12px;height:12px;border-radius:50%;background:#EF9F27;"></div>
+        <span>ลา <strong>${leave}</strong></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;font-size:13px;">
+        <div style="width:12px;height:12px;border-radius:50%;background:#A32D2D;"></div>
+        <span>ขาด <strong>${absent}</strong></span>
+      </div>
+    </div>
+    <div style="font-size:12px;color:#7A5C3A;">รวม ${total} คาบ</div>
+  </div>`;
 }
 
 async function doCheckin() {
   const code = document.getElementById('checkin-code').value.trim();
   const msg = document.getElementById('checkin-msg');
+  if (!currentProfile) { showMsg(msg,'❌ กรุณาล็อกอินก่อน','error'); return; }
   if (!code||code.length!==4) { showMsg(msg,'❌ กรุณากรอกรหัส 4 หลัก','error'); return; }
   const today = new Date().toISOString().split('T')[0];
+  // หา checkin code ที่เปิดอยู่ (ไม่ต้องตรงวันก็ได้ เพื่อยืดหยุ่น)
   const { data: codes } = await sb.from('checkin_codes')
-    .select('*').eq('code',code).eq('class_date',today).eq('is_open',true).single();
-  if (!codes) { showMsg(msg,'❌ รหัสไม่ถูกต้อง หรือยังไม่เปิดรับเช็คชื่อ','error'); return; }
+    .select('*').eq('code',code).eq('is_open',true)
+    .order('created_at',{ascending:false}).limit(1);
+  const codeRow = codes?.[0];
+  if (!codeRow) { showMsg(msg,'❌ รหัสไม่ถูกต้อง หรือยังไม่เปิดรับเช็คชื่อ','error'); return; }
+  // เช็คว่าเช็คชื่อแล้วหรือยัง
   const { data: existing } = await sb.from('attendance')
-    .select('id').eq('student_id',currentProfile.id).eq('checkin_code_id',codes.id).single();
-  if (existing) { showMsg(msg,'⚠️ คุณเช็คชื่อแล้วในคาบนี้','error'); return; }
-  await sb.from('attendance').insert({ student_id:currentProfile.id, checkin_code_id:codes.id, status:'present' });
+    .select('id').eq('student_id',currentProfile.id).eq('checkin_code_id',codeRow.id);
+  if (existing && existing.length > 0) { showMsg(msg,'⚠️ คุณเช็คชื่อแล้วในคาบนี้','error'); return; }
+  const { error } = await sb.from('attendance').insert({ 
+    student_id: currentProfile.id, 
+    checkin_code_id: codeRow.id, 
+    status: 'present' 
+  });
+  if (error) { showMsg(msg,'❌ เกิดข้อผิดพลาด: '+error.message,'error'); return; }
   showMsg(msg,'✅ เช็คชื่อสำเร็จ!','success');
   document.getElementById('checkin-code').value='';
   loadMyAttendStats();
+  loadAttendHistory();
 }
 
 async function loadAttendHistory() {

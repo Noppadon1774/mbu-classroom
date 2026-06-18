@@ -75,10 +75,7 @@ function renderStudentList(list) {
   el.innerHTML = list.map(s => `
     <div class="student-item" onclick="selectStudent('${s.id}','${s.full_name}','${s.student_id}')">
       <span>👤</span>
-      <div>
-        <div>${s.full_name}</div>
-        <div class="std-num">รหัส: ${s.student_id}</div>
-      </div>
+      <div>${s.full_name}</div>
     </div>`).join('');
 }
 
